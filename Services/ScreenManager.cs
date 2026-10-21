@@ -104,7 +104,6 @@ public sealed class ScreenManager : IAsyncDisposable
                 return false;
             }
 
-            await CenterCursorBeforeBlackoutAsync();
             await _brightness.DimForBlackoutAsync(token);
             await ShowOverlaysAsync();
             _blackoutInputTick = GetLastInputTick();
@@ -215,20 +214,6 @@ public sealed class ScreenManager : IAsyncDisposable
         HideCursorCore();
         StartZOrderGuard();
         return Task.CompletedTask;
-    }
-
-    private async Task CenterCursorBeforeBlackoutAsync()
-    {
-        var screen = Forms.Screen.PrimaryScreen
-            ?? throw new InvalidOperationException("未找到主显示器，无法将鼠标移动到安全位置");
-        var bounds = screen.Bounds;
-        var x = bounds.Left + bounds.Width / 2;
-        var y = bounds.Top + bounds.Height / 2;
-
-        if (!SetCursorPos(x, y))
-            throw new InvalidOperationException($"无法将鼠标移动到主屏中心，Win32 错误码：{Marshal.GetLastWin32Error()}");
-
-        await _log.WriteAsync(LogLevel.Info, $"进入假息屏前已将鼠标移动到主屏中心：({x}, {y})");
     }
 
     private void StartZOrderGuard()
@@ -390,7 +375,7 @@ public sealed class ScreenManager : IAsyncDisposable
             }
 
             // The interactive desktop is unavailable while Windows is locked. In that state
-            // cursor movement and overlay creation are not useful and SetCursorPos can fail.
+            // overlay creation is not useful and can fail.
             if (_sessionLocked) return;
 
             var lastInputTick = GetLastInputTick();
@@ -613,10 +598,6 @@ public sealed class ScreenManager : IAsyncDisposable
 
     [DllImport("user32.dll")]
     private static extern nint SetCursor(nint cursor);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetCursorPos(int x, int y);
 
     [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
     private static extern nint LoadCursor(nint instance, nint cursorName);

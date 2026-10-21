@@ -4,18 +4,18 @@ GameDayWork 仅发布 Windows x64 便携版，不制作安装程序。默认不�
 
 ## 本地打包
 
-v5.0.1 增加指定目标进程 2 分钟未启动超时保护，清理核验后继续下一项；修复 ZOG 集成启动器完成检测和旧配置名称错配。升级时保留 `data`、`logs`，旧 ZOG 配置在下次启动加载时自动修正。
+v5.0.4 假息屏取消「进入前把鼠标移动到主屏中心」这一步：该动作在部分前台程序（例如游戏启动器）下会失败，导致整次息屏不生效并弹出错误提示；现在直接调暗屏幕并铺遮罩，鼠标由遮罩隐藏。此前的任务选择、旧实例关闭与退出核验、指定目标进程 2 分钟未启动超时保护和 ZOG 配置修正保持不变。升级时保留 `data`、`logs`。
 
 需要 .NET 8 SDK。在仓库根目录执行：
 
 ```powershell
-.\scripts\Publish-Portable.ps1 -Version 5.0.1
+.\scripts\Publish-Portable.ps1 -Version 5.0.4
 ```
 
 产物为：
 
 ```text
-artifacts/GameDayWork-v5.0.1-win-x64-portable.zip
+artifacts/GameDayWork-v5.0.4-win-x64-portable.zip
 ```
 
 ## GitHub Releases
@@ -23,8 +23,8 @@ artifacts/GameDayWork-v5.0.1-win-x64-portable.zip
 推送符合 `vX.Y.Z` 格式的标签后，`.github/workflows/release.yml` 会构建同名便携包并创建 GitHub Release：
 
 ```powershell
-git tag v5.0.1
-git push origin v5.0.1
+git tag v5.0.4
+git push origin v5.0.4
 ```
 
 创建标签前，应先完成下方人工检查，且不要使用真实五项目做自动化试跑。

@@ -113,7 +113,8 @@ internal static class MuMuCleanupTests
                 var events = new TaskEventBus();
                 events.Subscribe<TaskStartedEvent>(message => platform.RealTaskPid = message.Session.RootPid);
                 var runner = new TaskRunnerService(new ProcessMonitorService(), new ProcessCleanupService(new ProcessMonitorService(), log), log, events,
-                    mumu: new MuMuCleanupService(log, platform, new FixedResolver(target)));
+                    mumu: new MuMuCleanupService(log, platform, new FixedResolver(target)),
+                    existingInstances: ExistingInstanceTests.IgnoreExisting(log));
                 var task = new AutomationTaskConfig { ToolType = "MFA", ProgramPath = cmd, Arguments = "/d /s /c \"ping.exe 127.0.0.1 -n 30 > nul\"", UseJobObject = false, CleanupWaitSeconds = 1, CleanupRetries = 1 };
                 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(1));
                 var result = await runner.RunAsync(task, stop.Token);

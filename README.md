@@ -4,7 +4,13 @@
 >
 > 📦 [下载最新 Windows x64 便携版](https://github.com/L6H7Q7/GameDayWork/releases/latest) · [便携版发布说明](PORTABLE_RELEASE.md)
 
-## 当前版本：v5.0.1
+## 当前版本：v5.0.4
+
+假息屏不再在进入前把鼠标移动到主屏中心。该步骤在部分前台程序（例如游戏启动器）下会失败，导致整次息屏不生效并弹出错误提示；现在按快捷键即调暗屏幕并铺遮罩，鼠标由遮罩隐藏。
+
+「开始」按当前选择执行：选中任务组时执行整组启用任务；选中组内单个任务或组外独立任务时只执行该项，完成后结束，不继续后续任务。定时任务组仍按原顺序和组间隔执行。
+
+所有任务在启动前都会检查与配置程序完整路径相同的旧实例：先请求正常关闭，等待最多 5 秒；仍未退出则强制结束，并再次等待最多 5 秒。核实旧实例全部退出后才启动新实例，适用于手动启动、定时启动和任务组。其他目录的同名程序保持运行；无法读取同名程序路径或无法关闭旧实例时，当前任务报告失败，不启动新实例，后续按任务失败策略处理。此操作会中断旧实例正在执行的任务，仅关闭任务程序本身，不额外结束旧游戏或模拟器。
 
 指定完成进程在启动后 2 分钟内始终未出现时，当前任务标记为超时；清理验证通过后继续下一项，不重试该任务，也不受普通失败策略的停止队列设置影响。清理失败仍停止队列。目标已经出现后的正常运行不受这 2 分钟限制，仍使用任务自身最大运行时间。
 
@@ -46,7 +52,7 @@ GameDayWork 适合需要在无人值守时依次运行多个桌面工具的场�
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/L6H7Q7/GameDayWork/releases/latest) 下载 `GameDayWork-v5.0.1-win-x64-portable.zip`，解压到单独目录，运行 `GameDayWork.exe`。
+1. 从 [Releases](https://github.com/L6H7Q7/GameDayWork/releases/latest) 下载 `GameDayWork-v5.0.4-win-x64-portable.zip`，解压到单独目录，运行 `GameDayWork.exe`。
 2. 点击“添加”选择独立任务或任务组。点击左侧任务进入设置，选择任务类型并核对程序路径和参数。
 3. 在组设置中点击“添加任务”管理组内任务，并设置统一启动时间和任务间隔，修改自动保存；组内每项任务的最长运行时间在各自的任务设置中填写。独立任务完成后结束，任务组完成当前项后继续下一项。
 4. 需要假息屏、开机自启或企业微信通知时，在右上角“设置”中按需开启。
@@ -72,7 +78,7 @@ GameDayWork 适合需要在无人值守时依次运行多个桌面工具的场�
 解压后的目录和首次运行生成的数据大致如下：
 
 ```text
-GameDayWork-v5.0.1-win-x64-portable\
+GameDayWork-v5.0.4-win-x64-portable\
 ├─ GameDayWork.exe
 ├─ GameDayWork.Service.exe
 ├─ 卸载系统服务.cmd
@@ -93,10 +99,10 @@ GameDayWork-v5.0.1-win-x64-portable\
 dotnet build .\GameDayWork.csproj
 dotnet build .\GameDayWork.Service\GameDayWork.Service.csproj
 dotnet run --project .\tests\GameOrchestrator.SmokeTests\GameOrchestrator.SmokeTests.csproj
-.\scripts\Publish-Portable.ps1 -Version 5.0.1
+.\scripts\Publish-Portable.ps1 -Version 5.0.4
 ```
 
-最后一条命令会生成 `artifacts/GameDayWork-v5.0.1-win-x64-portable.zip`。打包脚本会重建同名输出目录和 ZIP，请不要在该输出目录内保存个人配置或日志。发布包只包含便携程序和说明，不包含本机的 `data/`、`logs/`。
+最后一条命令会生成 `artifacts/GameDayWork-v5.0.4-win-x64-portable.zip`。打包脚本会重建同名输出目录和 ZIP，请不要在该输出目录内保存个人配置或日志。发布包只包含便携程序和说明，不包含本机的 `data/`、`logs/`。
 
 ## 项目结构
 

@@ -9,9 +9,10 @@ public sealed record TaskRunResult(RuntimeSession Session, bool Success, bool Ti
     public bool TargetStartupTimedOut { get; init; }
 }
 
-public sealed class TaskRunnerService(ProcessMonitorService monitor, ProcessCleanupService cleanup, LoggingService log, TaskEventBus events, TaskScreenshotCoordinator? screenshots = null, MuMuCleanupService? mumu = null)
+public sealed class TaskRunnerService(ProcessMonitorService monitor, ProcessCleanupService cleanup, LoggingService log, TaskEventBus events, TaskScreenshotCoordinator? screenshots = null, MuMuCleanupService? mumu = null, ExistingInstanceService? existingInstances = null)
 {
     private readonly MuMuCleanupService _mumu = mumu ?? new MuMuCleanupService(log);
+    private readonly ExistingInstanceService _existingInstances = existingInstances ?? new ExistingInstanceService(log);
     public event Action<RuntimeSession>? SessionChanged;
     public async Task<TaskRunResult> RunAsync(AutomationTaskConfig task, CancellationToken queueToken)
     {
@@ -24,6 +25,7 @@ public sealed class TaskRunnerService(ProcessMonitorService monitor, ProcessClea
             if (KnownToolProfileService.NormalizeZogCompletion(task))
                 await log.WriteAsync(LogLevel.Info, $"{task.Name} 完成检测已匹配实际启动程序：{task.CompletionProcessName}");
             if (!File.Exists(task.ProgramPath)) throw new FileNotFoundException("找不到任务程序", task.ProgramPath);
+            await _existingInstances.CloseBeforeLaunchAsync(task, queueToken);
             mumuTarget = await _mumu.CaptureAsync(task, queueToken);
             session.MuMuVmId = mumuTarget?.VmId;
             session.MuMuInstanceIndex = mumuTarget?.Index ?? "";
@@ -46,6 +48,7 @@ public sealed class TaskRunnerService(ProcessMonitorService monitor, ProcessClea
                 startInfo.Environment.Remove("DOTNET_ROOT_X64");
                 startInfo.Environment.Remove("DOTNET_ROOT_X86");
             }
+            queueToken.ThrowIfCancellationRequested();
             root = Process.Start(startInfo) ?? throw new InvalidOperationException("进程启动失败");
             var startupElapsed = Stopwatch.StartNew();
             session.RootPid = root.Id;

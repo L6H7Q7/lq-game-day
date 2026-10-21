@@ -37,6 +37,6 @@ public static class TaskPlanService
         var owner = roots.FirstOrDefault(item => item.IsGroup && item.Children.Contains(selected));
         if (owner is null) return Expand([selected]);
         if (!owner.Enabled) return [];
-        return GroupPlan(owner, owner.Children.SkipWhile(item => item != selected));
+        return GroupPlan(owner, [selected]);
     }
 }

@@ -67,7 +67,8 @@ internal static class ProcessCompletionTests
         events.Subscribe<TaskCleanupCompletedEvent>(e => { if (e.Session.TaskId == absent.Id) cleanupVerified = true; });
         events.Subscribe<TaskStartedEvent>(e => { if (e.Session.TaskId == next.Id) continuedAfterCleanup = cleanupVerified; });
         var monitor = new ProcessMonitorService();
-        var runner = new TaskRunnerService(monitor, new ProcessCleanupService(monitor, log), log, events);
+        var runner = new TaskRunnerService(monitor, new ProcessCleanupService(monitor, log), log, events,
+            existingInstances: ExistingInstanceTests.IgnoreExisting(log));
         var queue = new TaskQueueService(runner, log, events);
         Console.WriteLine("开始真实 120 秒目标启动超时验证；不会运行游戏或发送通知。");
         var timer = System.Diagnostics.Stopwatch.StartNew();

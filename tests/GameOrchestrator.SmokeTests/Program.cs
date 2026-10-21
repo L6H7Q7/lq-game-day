@@ -11,6 +11,7 @@ TimeSelectionTests.Run();
 var failures = new List<string>();
 void Assert(bool condition, string message) { if (!condition) failures.Add(message); }
 await ProcessCompletionTests.RunAsync(Assert, args.Contains("--startup-timeout", StringComparer.OrdinalIgnoreCase));
+await ExistingInstanceTests.RunAsync(Assert);
 
 Assert(!new AppConfig().AutoBlackoutAfterTask, "任务链结束后应返回空闲监控，不应立即进入假息屏");
 Assert(!new AppConfig().StartWithWindows, "新安装默认不应自行创建开机启动项");
@@ -71,8 +72,14 @@ try
     Assert(!validator.Validate([first]).Any(issue => issue.Message.Contains("定时启动")), "组内任务不应校验自身时间，应由任务组统一调度");
     unrelated.ScheduledStartTime = "无效时间";
     Assert(validator.Validate([unrelated]).Any(issue => issue.Message.Contains("定时启动")), "独立任务仍须校验自身启动时间");
-    Assert(TaskPlanService.ManualPlan(fresh.Tasks, first).SequenceEqual([first, second]), "从组内任务启动时应继续组内后续任务");
+    Assert(TaskPlanService.ManualPlan(fresh.Tasks, first).SequenceEqual([first]), "手动启动组内第一项时只能执行选中项，不得继续后续任务");
+    Assert(first.IsGroupChild && first.IntervalAfterSeconds == 0, "单独启动组内任务应保留成员标记且不附加组间隔");
     Assert(TaskPlanService.ManualPlan(fresh.Tasks, second).SequenceEqual([second]), "组内最后一项不得继续组外任务");
+    Assert(TaskPlanService.ManualPlan(fresh.Tasks, independent).SequenceEqual([independent]), "手动启动组外任务只能执行选中项，即使遗留操作为 RunNext");
+    Assert(TaskPlanService.ManualPlan(fresh.Tasks, skipped).Count == 0, "手动启动禁用的组内任务不得执行其他项");
+    Assert(TaskPlanService.ManualPlan(fresh.Tasks, group).SequenceEqual([first, second]), "手动选中任务组应执行整组启用任务");
+    Assert(first.IntervalAfterSeconds == 7 && second.IntervalAfterSeconds == 0, "手动整组启动应恢复组内间隔");
+    Assert(TaskPlanService.Expand([group]).SequenceEqual([first, second]), "定时整组计划仍应包含所有启用任务");
     group.Enabled = false;
     Assert(TaskPlanService.Expand([group]).Count == 0 && TaskPlanService.ManualPlan(fresh.Tasks, first).Count == 0, "禁用任务组不得执行组内任务");
     group.Enabled = true; group.IsExpanded = true;
@@ -242,7 +249,8 @@ if (File.Exists(commandProcessor))
     processEvents.Subscribe<TaskCompletedEvent>(message => { if (message.Session.TaskName == firstProcessTask.Name) firstFinished = DateTimeOffset.UtcNow; });
     processEvents.Subscribe<TaskStartedEvent>(message => { if (message.Session.TaskName == secondProcessTask.Name) secondStarted = DateTimeOffset.UtcNow; });
     var processLog = new LoggingService();
-    var processRunner = new TaskRunnerService(processMonitor, new ProcessCleanupService(processMonitor, processLog), processLog, processEvents);
+    var processRunner = new TaskRunnerService(processMonitor, new ProcessCleanupService(processMonitor, processLog), processLog, processEvents,
+        existingInstances: ExistingInstanceTests.IgnoreExisting(processLog));
     var processQueue = new TaskQueueService(processRunner, processLog, processEvents);
     var timedGroup = new AutomationTaskConfig { IsGroup = true, Children = [firstProcessTask, secondProcessTask], GroupTaskIntervalSeconds = 1 };
     await processQueue.RunAsync(TaskPlanService.Expand([timedGroup]), 0, FailurePolicy.ForceCleanupAndContinue);
