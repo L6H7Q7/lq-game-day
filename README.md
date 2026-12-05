@@ -4,7 +4,9 @@
 >
 > 📦 [下载最新 Windows x64 便携版](https://github.com/L6H7Q7/GameDayWork/releases/latest) · [便携版发布说明](PORTABLE_RELEASE.md)
 
-## 当前版本：v5.0.4
+## 当前版本：v5.0.5
+
+MuMu 12 全球版现在也能被识别并绑定实例。此前只认国内版实例目录名 `MuMuPlayer-12.0-N`，全球版（安装目录 `MuMuPlayerGlobal-12.0`、实例名 `MuMuPlayerGlobal-12.0-N`）会在任务启动前报「无法唯一匹配任务使用的 MuMu 虚拟机」。现在两种目录名都会解析，仍按 MAA 连接配置中的 ADB 端口定位具体实例，清理阶段也只针对绑定实例。
 
 假息屏不再在进入前把鼠标移动到主屏中心。该步骤在部分前台程序（例如游戏启动器）下会失败，导致整次息屏不生效并弹出错误提示；现在按快捷键即调暗屏幕并铺遮罩，鼠标由遮罩隐藏。
 
@@ -52,7 +54,7 @@ GameDayWork 适合需要在无人值守时依次运行多个桌面工具的场�
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/L6H7Q7/GameDayWork/releases/latest) 下载 `GameDayWork-v5.0.4-win-x64-portable.zip`，解压到单独目录，运行 `GameDayWork.exe`。
+1. 从 [Releases](https://github.com/L6H7Q7/GameDayWork/releases/latest) 下载 `GameDayWork-v5.0.5-win-x64-portable.zip`，解压到单独目录，运行 `GameDayWork.exe`。
 2. 点击“添加”选择独立任务或任务组。点击左侧任务进入设置，选择任务类型并核对程序路径和参数。
 3. 在组设置中点击“添加任务”管理组内任务，并设置统一启动时间和任务间隔，修改自动保存；组内每项任务的最长运行时间在各自的任务设置中填写。独立任务完成后结束，任务组完成当前项后继续下一项。
 4. 需要假息屏、开机自启或企业微信通知时，在右上角“设置”中按需开启。
@@ -78,7 +80,7 @@ GameDayWork 适合需要在无人值守时依次运行多个桌面工具的场�
 解压后的目录和首次运行生成的数据大致如下：
 
 ```text
-GameDayWork-v5.0.4-win-x64-portable\
+GameDayWork-v5.0.5-win-x64-portable\
 ├─ GameDayWork.exe
 ├─ GameDayWork.Service.exe
 ├─ 卸载系统服务.cmd
@@ -99,10 +101,10 @@ GameDayWork-v5.0.4-win-x64-portable\
 dotnet build .\GameDayWork.csproj
 dotnet build .\GameDayWork.Service\GameDayWork.Service.csproj
 dotnet run --project .\tests\GameOrchestrator.SmokeTests\GameOrchestrator.SmokeTests.csproj
-.\scripts\Publish-Portable.ps1 -Version 5.0.4
+.\scripts\Publish-Portable.ps1 -Version 5.0.5
 ```
 
-最后一条命令会生成 `artifacts/GameDayWork-v5.0.4-win-x64-portable.zip`。打包脚本会重建同名输出目录和 ZIP，请不要在该输出目录内保存个人配置或日志。发布包只包含便携程序和说明，不包含本机的 `data/`、`logs/`。
+最后一条命令会生成 `artifacts/GameDayWork-v5.0.5-win-x64-portable.zip`。打包脚本会重建同名输出目录和 ZIP，请不要在该输出目录内保存个人配置或日志。发布包只包含便携程序和说明，不包含本机的 `data/`、`logs/`。
 
 ## 项目结构
 

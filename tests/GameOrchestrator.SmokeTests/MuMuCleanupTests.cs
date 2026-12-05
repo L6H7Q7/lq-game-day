@@ -42,6 +42,31 @@ internal static class MuMuCleanupTests
             maaTask.ToolType = "自定义任务"; maaTask.Name = "MAA";
             assert(resolver.Resolve(maaTask, await platform.ProcessesAsync(default)) is null, "不得仅凭任务名称对自定义任务执行 MuMu 清理");
 
+            // 全球版 MuMu 12 的实例目录名为 MuMuPlayerGlobal-12.0-N，安装根目录名与国内版不同。
+            var globalRoot = Path.Combine(fixture, "MuMuGlobal");
+            Directory.CreateDirectory(Path.Combine(globalRoot, "shell"));
+            await File.WriteAllTextAsync(Path.Combine(globalRoot, "shell", "MuMuManager.exe"), "fixture only");
+            var globalVm = Path.Combine(globalRoot, "vms", "MuMuPlayerGlobal-12.0-1");
+            Directory.CreateDirectory(globalVm);
+            var globalVmId = Guid.NewGuid();
+            await File.WriteAllTextAsync(Path.Combine(globalVm, "MuMuPlayerGlobal-12.0-1.nemu"),
+                $"<VirtualBox><Machine uuid='{{{globalVmId}}}'><Forwarding hostport='16385'/></Machine></VirtualBox>");
+            var globalMaa = Path.Combine(fixture, "MAAGlobal"); Directory.CreateDirectory(Path.Combine(globalMaa, "config"));
+            await File.WriteAllTextAsync(Path.Combine(globalMaa, "config", "gui.new.json"), JsonSerializer.Serialize(new
+            {
+                Current = "Selected", Configurations = new Dictionary<string, object>
+                {
+                    ["Selected"] = new { Gui = new { ConnectSettings = new { Config = "MuMuEmulator12", Address = "127.0.0.1:16385" }, StartUpSettings = new { EmulatorPath = Path.Combine(globalRoot, "shell", "MuMuPlayer.exe") } } }
+                }
+            }));
+            var globalTask = new AutomationTaskConfig { ToolType = "MAA", ProgramPath = Path.Combine(globalMaa, "MAA.exe") };
+            var globalProcesses = new List<MuMuProcess>
+            {
+                new(42001, "MuMuVMMHeadless.exe", Path.Combine(Path.GetDirectoryName(hypervisor)!, "MuMuVMMHeadless.exe"), $"--startvm {globalVmId:D}", DateTimeOffset.UtcNow)
+            };
+            var globalTarget = resolver.Resolve(globalTask, globalProcesses);
+            assert(globalTarget?.VmId == globalVmId && globalTarget.Index == "1", "MAA 应能绑定全球版 MuMu 12 实例（MuMuPlayerGlobal-12.0-N）");
+
             var mfa = Path.Combine(fixture, "MFA"); var instances = Path.Combine(mfa, "config", "instances"); Directory.CreateDirectory(instances);
             var settings = Path.Combine(mfa, "appsettings.json");
             await File.WriteAllTextAsync(settings, "{\"Instances.LastActiveName\":\"Selected\"}");

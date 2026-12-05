@@ -90,7 +90,8 @@ public sealed class MuMuTargetResolver : IMuMuTargetResolver
         foreach (var vmDirectory in Directory.EnumerateDirectories(Path.Combine(root, "vms")))
         {
             var name = Path.GetFileName(vmDirectory);
-            var nameMatch = Regex.Match(name, @"^MuMuPlayer-12\.0-(\d+)$");
+            // MuMu 12 国内版实例目录为 MuMuPlayer-12.0-N，全球版为 MuMuPlayerGlobal-12.0-N。
+            var nameMatch = Regex.Match(name, @"^MuMuPlayer(?:Global)?-12\.0-(\d+)$");
             if (!nameMatch.Success || (index is not null && nameMatch.Groups[1].Value != index.Value.ToString())) continue;
             var file = Path.Combine(vmDirectory, name + ".nemu");
             if (!File.Exists(file)) continue;
