@@ -109,12 +109,25 @@ internal static class MuMuCleanupTests
                 "关闭及精确清理都失败时不得报告清理完成");
             assert(platform.SharedRunning, "目标虚拟机未退出时不得清理辅助服务");
 
-            platform = new(target) { TargetRunning = false, ListWorks = false };
+            platform = new(target) { TargetRunning = false, ListWorks = false, InfoWorks = false };
             service = new(log, platform);
             assert(!(await service.CloseInstanceAsync(target, default)).Success && platform.Terminated.Count == 0, "无法读取虚拟机状态时不得仅凭进程消失判定成功");
-            platform = new(target) { TargetRunning = false, InvalidListOutput = true };
+            platform = new(target) { TargetRunning = false, InvalidListOutput = true, InfoWorks = false };
             service = new(log, platform);
             assert(!(await service.CloseInstanceAsync(target, default)).Success, "控制工具返回零退出码但输出格式异常时不得判定虚拟机退出");
+
+            // 全球版实例未必登记在 VirtualBox 全局列表：列表读不到时要退回查询 MuMuManager 的实例状态。
+            platform = new(target) { TargetRunning = true, ListWorks = false, InfoWorks = true };
+            service = new(log, platform);
+            assert(platform.Commands.Count == 0, "前置断言：尚未调用控制工具");
+            var fallbackClosed = await service.CloseInstanceAsync(target, default);
+            assert(fallbackClosed.Success && !platform.TargetRunning, "VirtualBox 列表不可读时应按 MuMuManager 实例状态关闭并核实退出");
+            assert(platform.Commands.Any(args => args.SequenceEqual(new[] { "info", "-v", "0" })), "状态回退必须查询当前实例而不是全部实例");
+            assert(platform.Commands.Any(args => args.SequenceEqual(new[] { "control", "-v", "0", "shutdown" })), "关闭命令仍须按实例执行");
+
+            platform = new(target) { TargetRunning = true, ListSuppressed = true, InfoWorks = false };
+            service = new(log, platform);
+            assert((await service.CloseInstanceAsync(target, default)).Success && !platform.TargetRunning, "全局列表为空且实例在运行时，仍应通过实例进程确认关闭");
 
             platform = new(target) { TargetRunning = false };
             service = new(log, platform);
@@ -167,7 +180,8 @@ internal static class MuMuCleanupTests
         public const int VmPid = 41001;
         public bool TargetRunning = true, OtherRunning, SharedRunning = true;
         public bool ShutdownWorks = true, AcpiWorks, PowerOffWorks, KillAllowed = true, ListWorks = true;
-        public bool InvalidListOutput;
+        public bool InvalidListOutput, ListSuppressed;
+        public bool InfoWorks = true;
         public string? SharedPathOverride;
         public int RealTaskPid;
         public bool SharedStoppedBeforeTaskExit;
@@ -189,7 +203,13 @@ internal static class MuMuCleanupTests
         {
             token.ThrowIfCancellationRequested(); Commands.Add(arguments.ToArray());
             if (arguments.SequenceEqual(new[] { "list", "runningvms" }))
-                return Task.FromResult(new MuMuCommandResult(ListWorks, InvalidListOutput ? "unexpected error" : ListWorks ? (TargetRunning ? $"\"VM\" {{{target.VmId:D}}}\n" : "") + (OtherRunning ? $"\"Other\" {{{_otherId:D}}}\n" : "") : "read error"));
+                return Task.FromResult(new MuMuCommandResult(ListWorks, InvalidListOutput ? "unexpected error"
+                    : ListSuppressed ? ""
+                    : ListWorks ? (TargetRunning ? $"\"VM\" {{{target.VmId:D}}}\n" : "") + (OtherRunning ? $"\"Other\" {{{_otherId:D}}}\n" : "") : "read error"));
+            if (arguments.SequenceEqual(new[] { "info", "-v", target.Index }))
+                return Task.FromResult(new MuMuCommandResult(InfoWorks, !InfoWorks ? "read error"
+                    : TargetRunning ? "{\"index\":\"0\",\"error_code\":0,\"is_android_started\":true,\"is_process_started\":true}"
+                    : "{\"index\":\"0\",\"error_code\":0,\"is_android_started\":false,\"is_process_started\":false}"));
             if (arguments.Last() == "shutdown" && ShutdownWorks) TargetRunning = false;
             if (arguments.Last() == "acpipowerbutton" && AcpiWorks) TargetRunning = false;
             if (arguments.Last() == "poweroff" && PowerOffWorks) TargetRunning = false;

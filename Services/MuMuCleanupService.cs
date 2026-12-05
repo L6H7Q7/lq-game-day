@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using GameOrchestrator.Models;
 
@@ -17,6 +18,7 @@ public sealed class MuMuCleanupService(LoggingService log, IMuMuPlatform? platfo
     }
 
     private sealed record Probe(bool Running, bool Certain, IReadOnlyList<MuMuProcess> Processes);
+    private sealed record ManagerState(bool Certain, bool Running);
     private async Task<Probe> ProbeAsync(MuMuTarget target, CancellationToken token)
     {
         var processes = await _platform.ProcessesAsync(token);
@@ -28,10 +30,38 @@ public sealed class MuMuCleanupService(LoggingService log, IMuMuPlatform? platfo
         var state = await _platform.CommandAsync(target.Hypervisor, ["list", "runningvms"], token);
         var lines = state.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         var validState = state.Success && lines.All(line => Regex.IsMatch(line, @"^\s*""[^""]*""\s+\{[0-9a-fA-F-]{36}\}\s*$"));
-        var listed = Regex.Matches(state.Output, @"\{([0-9a-fA-F-]{36})\}")
+        var listed = validState && Regex.Matches(state.Output, @"\{([0-9a-fA-F-]{36})\}")
             .Any(match => Guid.TryParse(match.Groups[1].Value, out var id) && id == target.VmId);
+        // 全球版实例不一定会登记到 VirtualBox 全局列表，进程信息不完整时改查 MuMu 12 自身的实例状态。
+        var manager = readable && validState ? null : await ManagerStateAsync(target, token);
         // A CLI success alone is insufficient: orphaned headless processes still count.
-        return new(matching.Count > 0 || (validState && listed), readable && validState, matching);
+        return new(matching.Count > 0 || listed || manager is { Running: true },
+            (readable && validState) || manager is { Certain: true }, matching);
+    }
+
+    private async Task<ManagerState?> ManagerStateAsync(MuMuTarget target, CancellationToken token)
+    {
+        var manager = Path.Combine(target.Root, "shell", "MuMuManager.exe");
+        if (!File.Exists(manager)) return null;
+        var info = await _platform.CommandAsync(manager, ["info", "-v", target.Index], token);
+        if (!info.Success || string.IsNullOrWhiteSpace(info.Output)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(info.Output);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            if (root.TryGetProperty("error_code", out var code) && code.ValueKind == JsonValueKind.Number && code.GetInt32() != 0) return null;
+            var known = false;
+            var running = false;
+            foreach (var name in new[] { "is_android_started", "is_process_started" })
+            {
+                if (!root.TryGetProperty(name, out var flag) || flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) continue;
+                known = true;
+                running |= flag.ValueKind == JsonValueKind.True;
+            }
+            return known ? new(true, running) : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     private async Task<bool> WaitForExitAsync(MuMuTarget target, CancellationToken token)
